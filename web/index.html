@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rocket Landing RL — Live 3D Telemetry &amp; Visualization</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <!-- Optional exported RL trajectories from src/export_web_data.py (graceful fallback if absent) -->
+  <script src="./data/runs.js" onerror="window.ROCKET_RUNS = null;"></script>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- Top Mission Bar -->
+  <header class="hud-bar hud-top glass">
+    <div class="brand">
+      <span class="dot-live"></span>
+      <span class="brand-title">RL-PPO</span>
+      <span class="brand-sub">LUNARLANDER-V3</span>
+    </div>
+
+    <nav class="scenario-tabs" id="scenarioTabs" aria-label="RL Scenarios"></nav>
+
+    <div class="top-right">
+      <span id="dataSourceBadge" class="badge badge-muted" title="Trajectory data source">SYNTH</span>
+      <span id="statusBadge" class="badge badge-flight">IN FLIGHT</span>
+      <button id="toggleHudBtn" class="icon-btn" title="Toggle HUD (H)">HUD</button>
+    </div>
+  </header>
+
+  <!-- Left Compact Telemetry Panel -->
+  <aside class="hud-side hud-left glass hud-collapsible">
+    <section class="panel-block">
+      <div class="panel-head">
+        <span>8 OBSERVATIONS</span>
+        <span class="mono dim" id="obsStep">t=0</span>
+      </div>
+      <table class="obs-table">
+        <tbody>
+          <tr><td><span class="idx">1</span> x pos</td><td id="obs0" class="mono val">0.000</td></tr>
+          <tr><td><span class="idx">2</span> y height</td><td id="obs1" class="mono val">0.000</td></tr>
+          <tr><td><span class="idx">3</span> vx side</td><td id="obs2" class="mono val">0.000</td></tr>
+          <tr><td><span class="idx">4</span> vy vert</td><td id="obs3" class="mono val">0.000</td></tr>
+          <tr><td><span class="idx">5</span> angle</td><td id="obs4" class="mono val">0.000</td></tr>
+          <tr><td><span class="idx">6</span> omega</td><td id="obs5" class="mono val">0.000</td></tr>
+          <tr><td><span class="idx">7</span> L leg</td><td id="obs6" class="mono val">0</td></tr>
+          <tr><td><span class="idx">8</span> R leg</td><td id="obs7" class="mono val">0</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel-block">
+      <div class="panel-head">
+        <span>ACTION &amp; REWARD</span>
+        <span id="actionPill" class="action-pill act-0">NONE</span>
+      </div>
+      <div class="reward-grid">
+        <div class="metric">
+          <span class="label">STEP</span>
+          <span id="stepReward" class="mono metric-val">0.00</span>
+        </div>
+        <div class="metric">
+          <span class="label">CUMULATIVE</span>
+          <span id="cumReward" class="mono metric-val accent">0.0</span>
+        </div>
+      </div>
+      <canvas id="sparklineCanvas" width="210" height="46" aria-label="Cumulative reward sparkline"></canvas>
+    </section>
+
+    <section class="panel-block">
+      <div class="panel-head">
+        <span>EXHAUST SPECTRUM</span>
+        <span id="tempReadout" class="mono dim">--- K</span>
+      </div>
+      <canvas id="spectrumCanvas" width="210" height="58" aria-label="Live telemetry and exhaust spectrum"></canvas>
+      <div class="blackbody-bar" title="Blackbody emission spectrum 1200K to 3800K">
+        <div id="blackbodyCursor" class="blackbody-cursor"></div>
+      </div>
+      <div class="bb-labels mono"><span>1200K</span><span>2400K</span><span>3800K</span></div>
+    </section>
+  </aside>
+
+  <!-- Right Compact Camera & FX Panel -->
+  <aside class="hud-side hud-right glass hud-collapsible">
+    <section class="panel-block">
+      <div class="panel-head"><span>CAMERA</span></div>
+      <div class="btn-stack" id="cameraButtons">
+        <button class="chip-btn active" data-cam="hero">Hero Pad</button>
+        <button class="chip-btn" data-cam="engine">Engine Close-up</button>
+        <button class="chip-btn" data-cam="chase">Chase Cam</button>
+        <button class="chip-btn" data-cam="orbit">Orbit</button>
+        <button class="chip-btn" data-cam="overview">Tower Overview</button>
+      </div>
+    </section>
+
+    <section class="panel-block">
+      <div class="panel-head"><span>FX LAYERS</span></div>
+      <div class="toggle-list">
+        <label class="toggle-row"><span>God Rays</span><input type="checkbox" id="fxGodRays" checked /></label>
+        <label class="toggle-row"><span>Volumetric Clouds</span><input type="checkbox" id="fxClouds" checked /></label>
+        <label class="toggle-row"><span>Procedural City</span><input type="checkbox" id="fxCity" checked /></label>
+        <label class="toggle-row"><span>Ray-Marched Vapor</span><input type="checkbox" id="fxVapor" checked /></label>
+        <label class="toggle-row"><span>Deck Reflections</span><input type="checkbox" id="fxReflections" checked /></label>
+      </div>
+    </section>
+
+    <section class="panel-block">
+      <div class="panel-head"><span>MANUAL FLY</span></div>
+      <div class="key-hints mono">
+        <div><kbd>W</kbd>/<kbd>Space</kbd>/<kbd>↑</kbd> Main</div>
+        <div><kbd>A</kbd>/<kbd>←</kbd> Left RCS</div>
+        <div><kbd>D</kbd>/<kbd>→</kbd> Right RCS</div>
+        <div><kbd>R</kbd> Reset &nbsp; <kbd>H</kbd> HUD</div>
+      </div>
+      <button id="manualFlyBtn" class="chip-btn manual-cta">Enter Manual Fly</button>
+    </section>
+
+    <section class="panel-block compact-note">
+      <div id="scenarioSummary" class="summary-text">Select a run to inspect PPO behavior.</div>
+    </section>
+  </aside>
+
+  <!-- Bottom Playback Bar -->
+  <footer class="hud-bar hud-bottom glass hud-collapsible">
+    <button id="playPauseBtn" class="ctrl-btn primary" title="Play / Pause (P)">PAUSE</button>
+    <button id="restartBtn" class="ctrl-btn" title="Restart (R)">RESET</button>
+    <button id="loopBtn" class="ctrl-btn active" title="Loop playback">LOOP</button>
+
+    <div class="speed-group" id="speedButtons">
+      <button class="speed-btn" data-speed="0.25">0.25x</button>
+      <button class="speed-btn" data-speed="0.5">0.5x</button>
+      <button class="speed-btn active" data-speed="1">1x</button>
+      <button class="speed-btn" data-speed="2">2x</button>
+      <button class="speed-btn" data-speed="4">4x</button>
+    </div>
+
+    <div class="scrubber-wrap">
+      <input type="range" id="scrubber" min="0" max="100" value="0" step="1" aria-label="Timeline scrubber" />
+      <span id="frameCounter" class="mono dim">0 / 0</span>
+    </div>
+  </footer>
+
+  <!-- Loading / Error Banner -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
