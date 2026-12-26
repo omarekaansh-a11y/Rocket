@@ -1,10 +1,11 @@
 /**
- * Custom GLSL shaders for the 3D Rocket Landing Viewer:
- * 1. Ray-marched volumetric exhaust plume with Mach diamonds, turbulent advection & blackbody ramp
- * 2. Condensation / vapor shock cone shader
- * 3. Volumetric fBM clouds sky dome with Rayleigh/Mie sun scattering & engine fire underglow
- * 4. Volumetric radial god-ray light shafts
- * 5. RCS cold-gas nitrogen thruster jet shader
+ * Custom GLSL shaders for the Live 3D Rocket Landing Viewer:
+ * 1. Exhaust plume shader with ray-marched volumetric advection, blackbody ramp & Mach shock diamonds
+ * 2. Prandtl-Glauert condensation vapor cone shader
+ * 3. Wingtip vortex helical filament ribbon shader (trailing off the 4 grid fins)
+ * 4. Physical Rayleigh + Mie atmospheric scattering sky dome with volumetric fBM clouds & engine glow
+ * 5. Atmospheric crepuscular rays light-shaft shader
+ * 6. RCS cold-gas nitrogen thruster jet shader
  */
 
 const NOISE_GLSL = /* glsl */ `
@@ -49,7 +50,6 @@ float fbm3(vec3 p) {
 }
 
 vec3 blackbodyColor(float t) {
-  // t in [0..1] from smoky crimson -> amber -> gold-white -> blue-white core
   vec3 c0 = vec3(0.18, 0.04, 0.01);
   vec3 c1 = vec3(0.95, 0.25, 0.04);
   vec3 c2 = vec3(1.00, 0.68, 0.18);
@@ -63,15 +63,15 @@ vec3 blackbodyColor(float t) {
 `;
 
 /**
- * Ray-marched volumetric exhaust plume shader rendered on a local cone/cylinder volume
- * with Mach diamonds, turbulent fBM advection, and blackbody color ramp.
+ * Ray-marched volumetric exhaust plume shader with multi-node supersonic
+ * Mach shock diamonds, turbulent fBM advection, and blackbody color ramp.
  */
 export function createExhaustPlumeMaterial(THREE) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uThrottle: { value: 0 },
-      uHeight: { value: 11.0 },
+      uHeight: { value: 11.5 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vLocalPos;
@@ -98,20 +98,13 @@ export function createExhaustPlumeMaterial(THREE) {
       void main() {
         if (uThrottle <= 0.01) discard;
 
-        // Convert camera position into object local space using inverse view/model approximation
-        // Ray-march across the cone thickness directly along the view ray in local-ish coords
         vec3 viewDir = normalize(vWorldPos - cameraPosition);
         float ndotv = abs(dot(normalize(vNormalW), -viewDir));
         float edgeSoft = pow(clamp(ndotv, 0.0, 1.0), 0.72);
 
-        // Normalized axial coordinate along plume (0 at nozzle exit -> 1 at tip)
-        float h = clamp((-vLocalPos.y) / uHeight, 0.0, 1.0);
-        float radial = length(vLocalPos.xz) / mix(0.68, 2.35, pow(h, 0.78));
-
         vec3 accumColor = vec3(0.0);
         float accumAlpha = 0.0;
 
-        // 14-step volumetric ray march inward through the plume volume
         const int STEPS = 14;
         float stepLen = 0.14;
         vec3 p = vLocalPos;
@@ -122,44 +115,45 @@ export function createExhaustPlumeMaterial(THREE) {
           float maxR = mix(0.68, 2.45, pow(sampleH, 0.78));
           float rNorm = length(p.xz) / maxR;
 
-          // Advected turbulent noise traveling downward rapidly
-          vec3 np = vec3(p.x * 1.4, p.y * 0.75 + uTime * 22.0, p.z * 1.4);
+          vec3 np = vec3(p.x * 1.4, p.y * 0.75 + uTime * 24.0, p.z * 1.4);
           float n = fbm3(np);
           float warp = (n - 0.5) * 0.42 * (0.25 + sampleH);
 
           float coreMask = smoothstep(1.05, 0.0, rNorm + warp);
-          float axialFade = smoothstep(0.0, 0.04, sampleH) * smoothstep(1.0, 0.15, sampleH);
+          float axialFade = smoothstep(0.0, 0.04, sampleH) * smoothstep(1.0, 0.14, sampleH);
 
-          // Mach shock diamonds (standing compression cells near core)
-          float machWave = pow(max(0.0, sin(sampleH * 28.0 - 0.4 - uTime * 10.0)), 6.0);
-          float machMask = machWave * smoothstep(0.58, 0.0, rNorm) * smoothstep(0.75, 0.05, sampleH);
+          // Multi-node supersonic Mach shock diamonds (crisp standing diamond cells)
+          float cellFreq = 34.0 - uThrottle * 6.0;
+          float wave = abs(cos(sampleH * cellFreq * 0.5));
+          float diamondRadius = max(0.06, 0.36 * (1.0 - wave));
+          float machNode = smoothstep(diamondRadius * 1.65, 0.0, rNorm)
+            * pow(max(0.0, sin(sampleH * cellFreq - 0.55 - uTime * 8.0)), 5.0)
+            * smoothstep(0.82, 0.04, sampleH);
 
           float density = coreMask * axialFade * (0.55 + n * 0.85) * uThrottle;
-          density += machMask * 1.35 * uThrottle;
+          density += machNode * 1.65 * uThrottle;
 
           float temp = clamp(
-            (1.0 - sampleH * 0.78) * 0.85 +
-            (1.0 - rNorm) * 0.35 +
-            machMask * 0.55 +
-            (n - 0.5) * 0.18,
+            (1.0 - sampleH * 0.75) * 0.84 +
+            (1.0 - rNorm) * 0.32 +
+            machNode * 0.62 +
+            (n - 0.5) * 0.16,
             0.0,
             1.0
           );
 
-          vec3 col = blackbodyColor(temp) * (1.2 + machMask * 1.8 + (1.0 - sampleH) * 0.9);
-          float a = density * 0.17 * (1.0 - fi * 0.35);
+          vec3 col = blackbodyColor(temp) * (1.18 + machNode * 2.25 + (1.0 - sampleH) * 0.9);
+          float a = density * 0.175 * (1.0 - fi * 0.35);
 
           accumColor += col * a * (1.0 - accumAlpha);
           accumAlpha += a * (1.0 - accumAlpha);
 
-          // Step along inward ray bias
           p += vec3(-sign(p.x) * 0.06, -0.08, -sign(p.z) * 0.06) * stepLen * 5.0;
         }
 
-        // Slight flicker driven by combustion instability
-        float flicker = 0.9 + 0.1 * sin(uTime * 57.0) * cos(uTime * 31.0);
+        float flicker = 0.91 + 0.09 * sin(uTime * 57.0) * cos(uTime * 31.0);
         accumColor *= flicker * edgeSoft;
-        accumAlpha = clamp(accumAlpha * edgeSoft * 1.35, 0.0, 0.98);
+        accumAlpha = clamp(accumAlpha * edgeSoft * 1.38, 0.0, 0.98);
 
         if (accumAlpha < 0.01) discard;
         gl_FragColor = vec4(accumColor, accumAlpha);
@@ -173,7 +167,7 @@ export function createExhaustPlumeMaterial(THREE) {
 }
 
 /**
- * Supersonic / condensation vapor shock cone shader synced to thrust & velocity.
+ * Prandtl-Glauert condensation vapor cone shell driven by airspeed & throttle.
  */
 export function createVaporConeMaterial(THREE) {
   return new THREE.ShaderMaterial({
@@ -205,17 +199,60 @@ export function createVaporConeMaterial(THREE) {
       void main() {
         if (uIntensity <= 0.02) discard;
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(1.0 - abs(dot(normalize(vNormalW), viewDir)), 1.6);
-        float n = fbm3(vec3(vUv.x * 12.0, vUv.y * 5.0 + uTime * 3.8, uTime * 0.4));
-        float band = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.4, vUv.y);
-        float alpha = band * (0.28 + 0.72 * n) * (0.35 + fresnel * 0.65) * uIntensity * 0.48;
-        vec3 col = mix(vec3(0.75, 0.84, 0.96), vec3(1.0, 0.88, 0.72), 0.25 + 0.25 * n);
+        float fresnel = pow(1.0 - abs(dot(normalize(vNormalW), viewDir)), 1.5);
+        float n = fbm3(vec3(vUv.x * 12.0, vUv.y * 5.5 + uTime * 4.5, uTime * 0.5));
+        float band = smoothstep(0.0, 0.30, vUv.y) * smoothstep(1.0, 0.36, vUv.y);
+        float alpha = band * (0.28 + 0.72 * n) * (0.35 + fresnel * 0.65) * uIntensity * 0.52;
+        vec3 col = mix(vec3(0.76, 0.86, 0.98), vec3(1.0, 0.90, 0.76), 0.25 + 0.25 * n);
         gl_FragColor = vec4(col, alpha);
       }
     `,
     transparent: true,
     depthWrite: false,
     blending: THREE.NormalBlending,
+    side: THREE.DoubleSide,
+  });
+}
+
+/**
+ * Wingtip vortex filament ribbon shader (helical swirling condensation ribbons
+ * trailing off the 4 grid fins proportional to velocity & tilt).
+ */
+export function createWingtipVortexMaterial(THREE) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uStrength: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uStrength;
+      varying vec2 vUv;
+
+      ${NOISE_GLSL}
+
+      void main() {
+        if (uStrength <= 0.03) discard;
+        float t = vUv.y;
+        float swirl = sin(vUv.x * 18.0 + t * 14.0 - uTime * 16.0) * 0.5 + 0.5;
+        float n = fbm3(vec3(vUv.x * 4.0, t * 5.0 - uTime * 7.0, 1.7));
+        float edge = sin(vUv.x * 3.14159265);
+        float fade = smoothstep(0.0, 0.14, t) * smoothstep(1.0, 0.15, t);
+        float alpha = edge * fade * (0.35 + 0.65 * swirl) * (0.45 + 0.55 * n) * uStrength * 0.42;
+        vec3 col = mix(vec3(0.75, 0.87, 0.98), vec3(1.0, 0.97, 0.92), swirl);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
   });
 }
@@ -259,85 +296,100 @@ export function createRcsJetMaterial(THREE) {
 }
 
 /**
- * Procedural GLSL sky dome with atmospheric scattering, low golden sun, and
- * multi-octave volumetric fBM clouds illuminated by sun + rocket engine fire glow.
+ * Physical Rayleigh + Mie atmospheric scattering sky dome GLSL shader
+ * (real beta_R wavelength-dependent scattering, Henyey-Greenstein Mie phase,
+ * solar disk, multi-octave volumetric fBM clouds, and engine fire underglow).
  */
-export function createSkyDomeMaterial(THREE, sunDir) {
+export function createRayleighSkyMaterial(THREE, sunDir) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uSunDir: { value: sunDir.clone().normalize() },
-      uCloudsEnabled: { value: 1.0 },
       uEngineGlow: { value: 0.0 },
-      uEnginePos: { value: new THREE.Vector3(0, 12, 0) },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
-      varying vec3 vWorldPos;
       void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
         vDir = normalize(position);
-        gl_Position = projectionMatrix * viewMatrix * wp;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform vec3 uSunDir;
-      uniform float uCloudsEnabled;
       uniform float uEngineGlow;
-      uniform vec3 uEnginePos;
       varying vec3 vDir;
-      varying vec3 vWorldPos;
 
       ${NOISE_GLSL}
 
       void main() {
         vec3 d = normalize(vDir);
-        float elev = clamp(d.y, 0.0, 1.0);
-        float sunAmt = max(0.0, dot(d, normalize(uSunDir)));
+        vec3 s = normalize(uSunDir);
+        float mu = dot(d, s);
+        float elev = max(0.0, d.y);
 
-        // Atmospheric twilight-to-golden-hour gradient
-        vec3 zenith = vec3(0.06, 0.11, 0.22);
-        vec3 midSky = vec3(0.18, 0.26, 0.40);
-        vec3 horizon = vec3(0.76, 0.48, 0.30);
-        vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.28, elev));
-        col = mix(col, zenith, smoothstep(0.22, 0.85, elev));
+        // Physical Rayleigh scattering coefficients (wavelength^-4 at sea level)
+        const vec3 betaR = vec3(5.8e-6, 13.5e-6, 33.1e-6);
+        const float betaM = 21.0e-6;
+        const float g = 0.76;
 
-        // Mie scattering halo + crisp sun disk
-        col += vec3(1.0, 0.58, 0.26) * pow(sunAmt, 6.0) * 0.45;
-        col += vec3(1.0, 0.84, 0.62) * pow(sunAmt, 64.0) * 0.85;
-        col += vec3(1.0, 0.96, 0.88) * smoothstep(0.9985, 0.9996, sunAmt) * 2.4;
+        // Rayleigh phase function
+        float phaseR = 0.0596831 * (1.0 + mu * mu);
+        // Henyey-Greenstein Mie phase function
+        float g2 = g * g;
+        float phaseM = 0.0795775 * ((1.0 - g2) / pow(max(0.001, 1.0 + g2 - 2.0 * g * mu), 1.5));
 
-        // Multi-octave volumetric fBM clouds layer
-        if (uCloudsEnabled > 0.5 && d.y > 0.015) {
+        // Optical depth approximation toward view ray and sun ray
+        float zenithFactor = 1.0 / (elev + 0.14);
+        float sunElev = max(0.02, s.y);
+        float sunAirMass = 1.0 / (sunElev + 0.18);
+
+        vec3 tauR = betaR * 8400.0 * zenithFactor;
+        vec3 tauM = vec3(betaM * 1200.0 * zenithFactor);
+        vec3 sunTransmittance = exp(-(betaR * 8400.0 + betaM * 1200.0) * sunAirMass);
+        vec3 viewTransmittance = exp(-(tauR + tauM));
+
+        vec3 scatterR = betaR * phaseR * 18500.0;
+        vec3 scatterM = vec3(betaM) * phaseM * 2600.0;
+
+        vec3 col = (scatterR + scatterM) * sunTransmittance * (1.0 - viewTransmittance * 0.55) * 4.2;
+
+        // Deep twilight zenith fill so sky retains crisp contrast
+        vec3 zenithFill = vec3(0.04, 0.09, 0.19);
+        col = max(col, zenithFill * (0.4 + elev * 0.6));
+
+        // Warm golden horizon haze band
+        col += vec3(0.55, 0.30, 0.16) * exp(-elev * 7.5) * (0.55 + 0.45 * max(0.0, mu));
+
+        // Crisp solar disc
+        col += vec3(1.0, 0.94, 0.82) * smoothstep(0.9986, 0.9996, mu) * 2.8;
+
+        // Multi-octave volumetric fBM clouds catching Rayleigh/Mie light
+        if (d.y > 0.015) {
           float planeT = 0.22 / (d.y + 0.045);
           vec2 uv = d.xz * planeT * 0.95 + vec2(uTime * 0.008, uTime * 0.003);
 
           float cBase = fbm3(vec3(uv * 1.15, 1.2));
           float cDetail = fbm3(vec3(uv * 3.1 + 4.2, 2.7));
-          float density = smoothstep(0.46, 0.82, cBase * 0.78 + cDetail * 0.28);
+          float density = smoothstep(0.47, 0.82, cBase * 0.78 + cDetail * 0.28);
 
-          // Approximate forward sun scattering inside cloud bank
-          vec2 sunStep = normalize(uSunDir.xz + 0.0001) * 0.18;
-          float cLitSample = fbm3(vec3((uv + sunStep) * 1.15, 1.2));
-          float lightTrans = clamp(1.0 - (cLitSample - cBase) * 2.6, 0.25, 1.0);
+          vec2 sunStep = normalize(s.xz + 0.0001) * 0.18;
+          float cLit = fbm3(vec3((uv + sunStep) * 1.15, 1.2));
+          float lightTrans = clamp(1.0 - (cLit - cBase) * 2.6, 0.22, 1.0);
 
-          vec3 cloudShadow = vec3(0.18, 0.20, 0.28);
-          vec3 cloudLit = mix(vec3(0.88, 0.76, 0.68), vec3(1.0, 0.74, 0.48), pow(sunAmt, 2.0));
+          vec3 cloudShadow = vec3(0.16, 0.19, 0.26);
+          vec3 cloudLit = mix(vec3(0.86, 0.74, 0.66), vec3(1.0, 0.74, 0.48), pow(max(0.0, mu), 2.0));
           vec3 cloudCol = mix(cloudShadow, cloudLit, lightTrans);
 
-          // Subtle orange engine fire underglow on clouds above pad
           float engineDir = max(0.0, 1.0 - length(d.xz));
-          cloudCol += vec3(1.0, 0.42, 0.10) * uEngineGlow * pow(engineDir, 2.5) * 0.35 * (1.0 - elev * 0.5);
+          cloudCol += vec3(1.0, 0.42, 0.10) * uEngineGlow * pow(engineDir, 2.5) * 0.38 * (1.0 - elev * 0.45);
 
           float horizonFade = smoothstep(0.015, 0.16, d.y);
-          col = mix(col, cloudCol, density * horizonFade * 0.86);
+          col = mix(col, cloudCol, density * horizonFade * 0.84);
         }
 
-        // Below horizon dark atmospheric haze
         if (d.y < 0.0) {
-          col = mix(horizon * 0.48, vec3(0.05, 0.06, 0.08), smoothstep(0.0, -0.35, d.y));
+          col = mix(col, vec3(0.05, 0.06, 0.08), smoothstep(0.0, -0.35, d.y));
         }
 
         gl_FragColor = vec4(col, 1.0);
@@ -349,13 +401,13 @@ export function createSkyDomeMaterial(THREE, sunDir) {
 }
 
 /**
- * Volumetric god-ray light shafts radiating from the low sun behind the rocket & smoke.
+ * Volumetric crepuscular rays light-shaft shader radiating from the low sun.
  */
-export function createGodRayMaterial(THREE) {
+export function createCrepuscularRaysMaterial(THREE) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
-      uOpacity: { value: 0.22 },
+      uOpacity: { value: 0.24 },
       uColor: { value: new THREE.Color('#ffbe78') },
     },
     vertexShader: /* glsl */ `
@@ -375,13 +427,13 @@ export function createGodRayMaterial(THREE) {
         float r = length(p) * 2.0;
         float ang = atan(p.y, p.x);
 
-        float rays = 0.5 + 0.5 * sin(ang * 9.0 + uTime * 0.12);
-        rays *= 0.55 + 0.45 * sin(ang * 17.0 - uTime * 0.08 + 1.4);
+        float rays = 0.5 + 0.5 * sin(ang * 9.0 + uTime * 0.11);
+        rays *= 0.55 + 0.45 * sin(ang * 17.0 - uTime * 0.07 + 1.4);
         rays = pow(rays, 2.2);
 
-        float radial = smoothstep(1.0, 0.08, r) * smoothstep(0.0, 0.22, r);
+        float radial = smoothstep(1.0, 0.08, r) * smoothstep(0.0, 0.20, r);
         float alpha = rays * radial * uOpacity;
-        gl_FragColor = vec4(uColor * (0.9 + 0.3 * rays), alpha);
+        gl_FragColor = vec4(uColor * (0.9 + 0.35 * rays), alpha);
       }
     `,
     transparent: true,
