@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import {
   createRocketHullTextures,
@@ -888,12 +889,32 @@ function initApp() {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2('#28252b', 0.0036);
 
-  // Locked Hero Pad Camera (cinematic low-angle hero framing)
+  // Hero Pad Camera with smooth drag (angle/elevation) and scroll/pinch zoom
   const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.3, 950);
   const heroBasePos = new THREE.Vector3(21.5, 16.0, 33.5);
   camera.position.copy(heroBasePos);
   const heroTarget = new THREE.Vector3(0, PAD_TOP_Y + 5.8, 0);
-  camera.lookAt(heroTarget);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.copy(heroTarget);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.enablePan = false;
+  controls.enableZoom = true;
+  controls.minDistance = 12;
+  controls.maxDistance = 135;
+  controls.minPolarAngle = 0.12;
+  controls.maxPolarAngle = Math.PI * 0.495;
+  controls.rotateSpeed = 0.65;
+  controls.zoomSpeed = 0.85;
+  controls.update();
+  renderer.domElement.style.cursor = 'grab';
+  renderer.domElement.addEventListener('pointerdown', () => {
+    renderer.domElement.style.cursor = 'grabbing';
+  });
+  window.addEventListener('pointerup', () => {
+    renderer.domElement.style.cursor = 'grab';
+  });
 
   // Lighting: golden-hour rim sun behind rocket + sky hemisphere + subtle cool fill
   const sunDir = new THREE.Vector3(-0.62, 0.24, -0.75).normalize();
@@ -1146,16 +1167,10 @@ function initApp() {
     }
     rocket.noseBeacon.material.color.setHex(Math.sin(elapsed * 6.5) > 0.2 ? 0xff3b30 : 0x4d1010);
 
-    // Subtle locked Hero Pad camera breathing/tracking (no camera controls slop)
-    tmpCamPos.set(
-      heroBasePos.x + Math.sin(elapsed * 0.24) * 1.8 + wx * 0.18,
-      heroBasePos.y + Math.sin(elapsed * 0.18) * 0.65,
-      heroBasePos.z + Math.cos(elapsed * 0.2) * 1.4
-    );
-    camera.position.lerp(tmpCamPos, 0.04);
+    // Smoothly track rocket target while preserving user's drag angle and zoom distance
     tmpTarget.set(wx * 0.28, Math.max(PAD_TOP_Y + 5.2, PAD_TOP_Y + 5.2 + Math.max(0, frame.y) * 5.2), 0);
-    heroTarget.lerp(tmpTarget, 0.06);
-    camera.lookAt(heroTarget);
+    controls.target.lerp(tmpTarget, 0.06);
+    controls.update();
 
     // Update ONLY the 8 Observations live readout
     obsEls[0].textContent = frame.x.toFixed(3);
