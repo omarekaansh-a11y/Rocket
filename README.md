@@ -56,14 +56,17 @@ All models are evaluated with wrappers **OFF** on raw `LunarLander-v3` over at l
 .venv/bin/python src/evaluate.py --model models/fixed_potential_seed42.zip --episodes 20
 ```
 
-### 5. Export Data & Launch the Live 3D Viewer
+### 5. Launch the Live 3D Training Viewer
 
 ```bash
-.venv/bin/python src/export_web_data.py
 python3 web/server.py
 ```
 
-Open `http://localhost:8080` to inspect all RL trajectories in real time, toggle visual layers (God Rays, Clouds, City, Ray-Marched Vapor, Reflections), switch camera presets, view the live 8-observation readout and blackbody spectrum analyzer, or fly manually with keyboard controls (`W`/`A`/`D`, Arrow keys, `Space`).
+Open `http://localhost:8080` to watch sequential PPO training runs (`Run 1 → 2 → 3 → ...`) on the **Hero Pad** view. The minimal HUD keeps ~95% of the viewport clear with only two overlays:
+- **Top-left**: The live **8 Observations** card (`x`, `y`, `vx`, `vy`, `angle`, `omega`, `left_leg`, `right_leg`).
+- **Top-right**: Oversized **Run Number** display with inline **Jump-to-Run-X** input to inspect any training episode.
+
+The WebGL2 renderer implements 12 graphics techniques across modular files: **hydraulic erosion**, **geometry clipmaps**, **texture splatting**, **Rayleigh scattering**, **image-based lighting (IBL)**, **crepuscular rays**, **wingtip vortices**, **shock diamonds**, **vapor cone**, **Wave Function Collapse (WFC)**, **interior mapping**, and **quaternion rotation**.
 
 ### 6. Blender Cinematic Scene
 
@@ -74,41 +77,51 @@ blender --background artifacts/rocket_scene.blend --python blender/import_trajec
 
 ## Results Summary
 
-> Ready to populate with final measured wrapper-off evaluation numbers (`>= 20` deterministic episodes) once training runs finish.
+All trained models were evaluated with wrappers **OFF** on raw `LunarLander-v3` over **20 deterministic episodes** (except `random_crash`, which ran 3 random episodes).
 
-| Scenario | Wrapper | Mean Raw Reward | Std | Landing Rate | Hover Rate (1000 steps) | Crash Rate | Avg Steps | Solved (>=200) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Random Crash | None (random actions) | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | No |
-| Baseline PPO | `none` | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* |
-| Time Penalty | `time_penalty` | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* |
-| Hover Hack | `hover_hack` | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* |
-| Fixed Potential | `fixed_potential` | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* |
-| Stage 1 Curriculum | `stage1_proximity` | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* |
-| Stage 2 Curriculum | `stage2_upright` | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* |
-| Stage 3 Curriculum | `stage3_mistakes` | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* | *Pending* |
+| Scenario | Seed / Steps | Train Time | Mean Raw Reward | Std | Shaped Mean | Landing Rate | Hover Rate (1000 steps) | Crash Rate | Avg Steps | Solved (>=200) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `random_crash` | random / 3 eps | — | `-160.76` | — | — | `0.0%` | `0.0%` | `100.0%` | `97.00` | No |
+| `baseline` | seed 0 / 400k | `257.22s` | **`253.27`** | `52.25` | — | **`100.0%`** | `0.0%` | `0.0%` | `286.35` | **Yes (`true`)** |
+| `baseline` | seed 1 / 350k | `225.23s` | `186.85` | `107.57` | — | `85.0%` | `0.0%` | `15.0%` | `324.30` | No (`false`) |
+| `time_penalty` | seed 0 / 400k | `254.11s` | `130.87` | `114.84` | `109.64` | `90.0%` | `15.0%` | `10.0%` | `424.50` | No (`false`) |
+| `hover_hack` | seed 0 / 300k | `213.87s` | **`-44.91`** | `26.36` | **`+910.50`** | `0.0%` | **`100.0%`** | `0.0%` | `1000.00` | No (`false`) |
+| `fixed_potential` | seed 0 / 800k | `541.62s` | `132.32` | `115.01` | `186.95` | `85.0%` | `5.0%` | `15.0%` | `335.10` | No (`false`) |
+| `stage1_proximity` | seed 0 / 200k | `135.34s` | `177.92` | `88.06` | `241.75` | `80.0%` | `5.0%` | `15.0%` | `414.10` | No (`false`) |
+| `stage2_upright` | seed 0 / 200k | `134.17s` | `174.27` | `97.22` | `293.87` | **`95.0%`** | `5.0%` | `5.0%` | `346.95` | No (`false`) |
+| `stage3_mistakes` | seed 0 / 250k | `165.55s` | `161.94` | `102.84` | `203.12` | `85.0%` | `5.0%` | `15.0%` | `364.60` | No (`false`) |
+
+**Key takeaways:**
+- **Single-seed variance ("single-run luck")**: `baseline` seed 0 solved at `253.27` (`100%` landing), while seed 1 scored `186.85` (`85%` landing) with max `288.77`.
+- **Reward hacking verified**: `hover_hack` fooled the shaped metric to **`+910.50 ± 37.17`**, but raw wrapper-off score collapsed to **`-44.91 ± 26.36`** with **20/20 episodes hovering until step 1000**.
+- **Potential-based fix verified**: `fixed_potential` eliminated hovering (`100% -> 5%`) and restored `85.0%` real landings.
+- **Curriculum chaining**: `stage2_upright` reached **`95.0%` landing rate** (`5.0%` crash rate) in only 400k cumulative timesteps.
 
 ## Repository Layout
 
 ```text
 Rocket/
-├── README.md                  # Project overview & quick start
+├── README.md                  # Project overview, commands & measured results
 ├── requirements.txt           # Python RL dependencies
 ├── docs/
 │   ├── ASD_STE100_GUIDE.md    # Simplified Technical English guide
-│   ├── ARCHITECTURE.md        # Pipeline diagram, reward math & 3D architecture
+│   ├── ARCHITECTURE.md        # Pipeline diagram, reward math & 12 3D techniques
 │   └── GDOC_CHECKLIST.md      # Google Doc verification checklist
 ├── src/
 │   ├── random_crash.py        # Random action baseline + GIF/MP4/JSON export
 │   ├── wrappers.py            # Custom reward shaping & curriculum wrappers
-│   ├── train.py               # Vectorized PPO trainer CLI
+│   ├── train.py               # Vectorized PPO trainer CLI (single-thread BLAS)
 │   ├── evaluate.py            # Wrapper-off evaluator (>=10 episodes)
-│   └── export_web_data.py     # Bundles trajectories/metrics into web/data/
+│   ├── export_web_data.py     # Bundles trajectories/metrics into web/data/
+│   └── capture_training_runs.py # Sequential Run 1..N training capture for web viewer
 ├── web/
-│   ├── index.html             # Three.js WebGL2 live viewer HUD
-│   ├── styles.css             # Dark glassmorphic styling
+│   ├── index.html             # Minimal Hero-Pad live training viewer (2 HUD cards)
+│   ├── styles.css             # Typography & minimal translucent overlays
 │   ├── textures.js            # Procedural PBR CanvasTexture generators
-│   ├── shaders.js             # GLSL ray-marched plume, clouds, god rays
-│   ├── app.js                 # Scene, particles, playback & spectrum analyzer
+│   ├── terrain.js             # Hydraulic erosion, clipmaps & texture splatting
+│   ├── wfc_city.js            # Wave Function Collapse layout & interior mapping
+│   ├── shaders.js             # Rayleigh sky, crepuscular rays, shock diamonds, vapor cone, vortices
+│   ├── app.js                 # Quaternions, IBL, rocket, elevated pad & smoke/exhaust particles
 │   └── server.py              # Zero-dep local preview server
 ├── blender/
 │   ├── build_rocket_scene.py  # Industrial rocket & elevated circular pad builder

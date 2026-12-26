@@ -127,22 +127,30 @@ Both the interactive **Three.js WebGL2 viewer** (`web/`) and the offline **Blend
 - Painted landing bullseye, radial hazard chevrons, and central heat-scorch patina.
 - Perimeter strobe beacons, service catwalk/railings, and reflective metallic/wet blast apron.
 
-### 3.3 Exhaust, Ray-Marched Vapor & Particle System
-- **Ray-Marched Volumetric Exhaust Shader (`web/shaders.js`)**: Custom GLSL fragment shader driven by engine throttle and gimbal angle, featuring Mach diamonds, blackbody temperature color ramp, turbulent noise advection, Fresnel soft edges, and vapor shock cone.
+### 3.3 Exhaust, Shock Diamonds, Vapor Cone & Wingtip Vortices (`web/shaders.js`)
+- **Shock Diamonds**: Multi-node supersonic **Mach shock diamond** standing wave pattern inside the ray-marched exhaust plume core driven by engine throttle and blackbody temperature ramp.
+- **Vapor Cone**: Dynamic **Prandtl-Glauert condensation vapor cone** shell around the rocket body/interstage driven by speed.
+- **Wingtip Vortices**: Swirling helical vortex filament ribbons and particles trailing off the **4 grid fins / wingtips** proportional to velocity and tilt.
 - **Multi-Layer GPU Particles (`web/app.js`)**: High-velocity glowing sparks/embers, orange-white fire billows, expanding ground-effect smoke plumes curling radially across the circular deck, and white RCS side thruster puffs.
 - **Blender FX (`blender/build_rocket_scene.py`)**: Volumetric plume mesh/shader with blackbody emission ramp plus particle-driven smoke rings and radial ground-wash dust.
 
-### 3.4 Environment, Reflections & Atmosphere
-- **Ridged Fractal Terrain**: Procedural ridged multifractal (fBM abs-ridge) displaced terrain with rocky slope-based shading surrounding the pad.
-- **Procedural City**: Distant instanced skyline blocks with procedural emissive window grids framed atmospherically at the horizon so the rocket and elevated pad stay the visual hero.
-- **SSR / Planar Reflections & PMREM**: Reflective blast apron and planar deck reflection layer paired with a procedural PMREM environment map reflecting the plume, sky, and clouds onto the metallic hull.
-- **Volumetric Clouds**: Procedural GLSL sky dome using multi-octave fBM volumetric clouds catching sun scattering and engine glow (and Blender world `Principled Volume` clouds).
-- **God Rays**: Radial volumetric light-shaft layer from the low sun cutting behind the smoke plume and rocket silhouette.
-- **Live Spectrums**: Canvas2D exhaust blackbody emission bar and real-time telemetry frequency spectrum analyzer driven by engine throttle, velocity, and gimbal oscillations.
+### 3.4 Terrain, Procedural City, Lighting & Atmosphere (12 Techniques)
+1. **Hydraulic Erosion (`web/terrain.js`)**: Real droplet-based hydraulic erosion pass (`erodeHeightmap`) over a ridged multifractal grid carving realistic gullies and depositing sediment.
+2. **Geometry Clipmaps (`web/terrain.js`)**: Multi-ring nested terrain clipmap LOD mesh around the elevated circular pad seamlessly covering the horizon.
+3. **Texture Splatting (`web/terrain.js`)**: Custom GLSL fragment shader blending 4 procedural PBR layers (scorched gravel, stratified cliff rock, eroded sediment silt, high-ridge alpine dust) by height, slope, and erosion deposition map.
+4. **Wave Function Collapse (`web/wfc_city.js`)**: Real entropy-based WFC constraint solver generating the distant industrial launch-complex/city sector layout (roads, tank farms, cooling towers, high-rises, plazas).
+5. **Interior Mapping (`web/wfc_city.js`)**: Custom GLSL ray-box parallax shader on tower facades revealing 3D recessed rooms, floor slabs, ceilings, and lit interiors as the view angles.
+6. **Rayleigh Scattering (`web/shaders.js`)**: Physical Rayleigh + Mie atmospheric scattering sky dome shader (`β_R` / `β_M` phase functions, horizon haze, solar disc).
+7. **Image-Based Lighting / IBL (`web/app.js`)**: `PMREMGenerator` environment map built directly from a mini-scene rendering the **Rayleigh scattering sky dome** so the weathered stainless-steel hull and pad deck reflect the real sky and sun.
+8. **Crepuscular Rays (`web/shaders.js`)**: Atmospheric volumetric crepuscular light shafts from the low sun cutting behind the smoke plume and rocket silhouette.
+9. **Wingtip Vortices** (see §3.3).
+10. **Shock Diamonds** (see §3.3).
+11. **Vapor Cone** (see §3.3).
+12. **Quaternion Rotation (`web/app.js`)**: Strict `THREE.Quaternion` orientation (`setFromAxisAngle` / `multiply` / `slerp`) for the rocket root, gimbal nozzle, and fin/leg articulation — eliminating Euler gimbal lock.
 
-### 3.5 Interactive Mission-Control HUD
-- Compact dark glassmorphic overlays around the viewport edges so the 3D scene occupies ~90% of the frame.
-- Scenario switcher auto-loading `window.ROCKET_RUNS` with built-in physics fallback.
-- Playback controls (Play/Pause, Restart, 0.25x–4x speed, timeline scrubber, loop).
-- Camera presets: **Hero Pad**, **Engine Close-up**, **Chase Cam**, **Orbit**, **Tower Overview**.
-- Live 8-observation readout, action indicator, cumulative reward, status badge (`LANDED` / `HOVER HACK` / `CRASHED` / `IN FLIGHT`), reward sparkline, FX layer toggles, and **Manual Fly** keyboard mode (`W`/`A`/`D`, Arrow keys, `Space`).
+### 3.5 Minimal Hero-Pad Live Training HUD (`web/index.html`)
+- Locked cinematic **Hero Pad** camera framing the elevated circular platform, weathered rocket, and exhaust plume across ~95% of the viewport.
+- Zero clutter: no manual fly mode, no FX layer toggles, no camera angle switcher, no scenario tabs, and no bottom playback scrubber.
+- **Only two minimal HUD overlays**:
+  1. **Top-left**: Live **8 Observations** card (`x`, `y`, `vx`, `vy`, `angle`, `omega`, `left_leg`, `right_leg`) with clean typographic hierarchy.
+  2. **Top-right**: Dramatic oversized **Run Number** display with small sublabel and inline **Jump-to-Run-X** numeric input, auto-advancing sequentially through `window.TRAINING_RUNS` (`Run 1 → 2 → 3 → ...`).
