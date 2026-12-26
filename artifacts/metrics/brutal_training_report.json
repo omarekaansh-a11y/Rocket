@@ -1,0 +1,302 @@
+{
+  "total_seconds": 388.68,
+  "baseline_model": "models/baseline_seed0.zip",
+  "baseline_unseen_eval": {
+    "n_episodes": 200,
+    "seed_range": "9000..9199",
+    "mean_reward": 252.557,
+    "std_reward": 52.568,
+    "min_reward": 21.759,
+    "max_reward": 302.54,
+    "landing_rate": 99.5,
+    "crash_rate": 0.5,
+    "hover_rate": 0.0,
+    "solved_200_rate": 94.5,
+    "mean_abs_x_touchdown": 0.0673,
+    "mean_abs_angle_touchdown": 0.0191,
+    "avg_steps": 285.32
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "timesteps": 150000,
+      "learning_rate": 8e-05,
+      "train_seconds": 94.57,
+      "model_path": "models/brutal_round1.zip",
+      "mining": {
+        "n_mined_episodes": 200,
+        "base_seed": 5000,
+        "mean_reward": 246.67,
+        "min_reward": 10.519,
+        "below_220_count": 19,
+        "selected_hard_seed_count": 40,
+        "worst_5_seeds": [
+          {
+            "seed": 5075,
+            "reward": 10.519,
+            "steps": 199,
+            "final_abs_x": 0.2213,
+            "final_abs_angle": 0.3996,
+            "final_abs_vy": 0.0068,
+            "landed": true,
+            "crashed": false,
+            "hovered": false
+          },
+          {
+            "seed": 5035,
+            "reward": 23.383,
+            "steps": 207,
+            "final_abs_x": 0.162,
+            "final_abs_angle": 0.1611,
+            "final_abs_vy": 0.0431,
+            "landed": true,
+            "crashed": false,
+            "hovered": false
+          },
+          {
+            "seed": 5167,
+            "reward": 24.316,
+            "steps": 208,
+            "final_abs_x": 0.2453,
+            "final_abs_angle": 0.3095,
+            "final_abs_vy": 0.0614,
+            "landed": true,
+            "crashed": false,
+            "hovered": false
+          },
+          {
+            "seed": 5145,
+            "reward": 25.102,
+            "steps": 213,
+            "final_abs_x": 0.1754,
+            "final_abs_angle": 0.1514,
+            "final_abs_vy": 0.0143,
+            "landed": true,
+            "crashed": false,
+            "hovered": false
+          },
+          {
+            "seed": 5093,
+            "reward": 33.138,
+            "steps": 203,
+            "final_abs_x": 0.2062,
+            "final_abs_angle": 0.2708,
+            "final_abs_vy": 0.0201,
+            "landed": true,
+            "crashed": false,
+            "hovered": false
+          }
+        ]
+      },
+      "unseen_eval": {
+        "n_episodes": 200,
+        "seed_range": "9000..9199",
+        "mean_reward": 264.39,
+        "std_reward": 33.128,
+        "min_reward": 14.319,
+        "max_reward": 309.679,
+        "landing_rate": 99.0,
+        "crash_rate": 1.0,
+        "hover_rate": 0.5,
+        "solved_200_rate": 97.5,
+        "mean_abs_x_touchdown": 0.0869,
+        "mean_abs_angle_touchdown": 0.0214,
+        "avg_steps": 260.17
+      }
+    },
+    {
+      "round": 2,
+      "timesteps": 150000,
+      "learning_rate": 5e-05,
+      "train_seconds": 97.96,
+      "model_path": "models/brutal_round2.zip",
+      "mining": {
+        "n_mined_episodes": 200,
+        "base_seed": 6000,
+        "mean_reward": 263.925,
+        "min_reward": -18.117,
+        "below_220_count": 9,
+        "selected_hard_seed_count": 40,
+        "worst_5_seeds": [
+          {
+            "seed": 6171,
+            "reward": -18.117,
+            "steps": 150,
+            "final_abs_x": 0.3045,
+            "final_abs_angle": 0.6677,
+            "final_abs_vy": 0.1589,
+            "landed": true,
+            "crashed": false,
+            "hovered": false
+          },
+          {
+            "seed": 6141,
+            "reward": -12.096,
+            "steps": 148,
+            "final_abs_x": 0.419,
+            "final_abs_angle": 0.6221,
+            "final_abs_vy": 0.0998,
+            "landed": true,
+            "crashed": false,
+            "hovered": false
+          },
+          {
+            "seed": 6037,
+            "reward": 28.382,
+            "steps": 223,
+            "final_abs_x": 0.1835,
+            "final_abs_angle": 0.2391,
+            "final_abs_vy": 0.0079,
+            "landed": true,
+            "crashed": false,
+            "hovered": false
+          },
+          {
+            "seed": 6059,
+            "reward": 126.0,
+            "steps": 1000,
+            "final_abs_x": 0.2611,
+            "final_abs_angle": 0.2257,
+            "final_abs_vy": 0.0002,
+            "landed": true,
+            "crashed": false,
+            "hovered": true
+          },
+          {
+            "seed": 6174,
+            "reward": 191.995,
+            "steps": 506,
+            "final_abs_x": 0.4728,
+            "final_abs_angle": 0.3444,
+            "final_abs_vy": 0.0,
+            "landed": false,
+            "crashed": true,
+            "hovered": false
+          }
+        ]
+      },
+      "unseen_eval": {
+        "n_episodes": 200,
+        "seed_range": "9000..9199",
+        "mean_reward": 262.862,
+        "std_reward": 45.678,
+        "min_reward": 21.068,
+        "max_reward": 321.155,
+        "landing_rate": 99.5,
+        "crash_rate": 0.0,
+        "hover_rate": 2.5,
+        "solved_200_rate": 95.0,
+        "mean_abs_x_touchdown": 0.0853,
+        "mean_abs_angle_touchdown": 0.0262,
+        "avg_steps": 261.11
+      }
+    },
+    {
+      "round": 3,
+      "timesteps": 150000,
+      "learning_rate": 3e-05,
+      "train_seconds": 96.8,
+      "model_path": "models/brutal_round3.zip",
+      "mining": {
+        "n_mined_episodes": 200,
+        "base_seed": 7000,
+        "mean_reward": 263.439,
+        "min_reward": 14.425,
+        "below_220_count": 10,
+        "selected_hard_seed_count": 40,
+        "worst_5_seeds": [
+          {
+            "seed": 7171,
+            "reward": 14.425,
+            "steps": 158,
+            "final_abs_x": 0.2509,
+            "final_abs_angle": 0.4619,
+            "final_abs_vy": 0.0502,
+            "landed": false,
+            "crashed": true,
+            "hovered": false
+          },
+          {
+            "seed": 7087,
+            "reward": 22.345,
+            "steps": 183,
+            "final_abs_x": 0.1835,
+            "final_abs_angle": 0.2292,
+            "final_abs_vy": 0.0115,
+            "landed": true,
+            "crashed": false,
+            "hovered": false
+          },
+          {
+            "seed": 7149,
+            "reward": 42.586,
+            "steps": 185,
+            "final_abs_x": 0.1534,
+            "final_abs_angle": 0.1995,
+            "final_abs_vy": 0.0135,
+            "landed": true,
+            "crashed": false,
+            "hovered": false
+          },
+          {
+            "seed": 7178,
+            "reward": 46.701,
+            "steps": 180,
+            "final_abs_x": 0.1691,
+            "final_abs_angle": 0.2131,
+            "final_abs_vy": 0.0116,
+            "landed": true,
+            "crashed": false,
+            "hovered": false
+          },
+          {
+            "seed": 7147,
+            "reward": 112.923,
+            "steps": 1000,
+            "final_abs_x": 0.2242,
+            "final_abs_angle": 0.1819,
+            "final_abs_vy": 0.0003,
+            "landed": true,
+            "crashed": false,
+            "hovered": true
+          }
+        ]
+      },
+      "unseen_eval": {
+        "n_episodes": 200,
+        "seed_range": "9000..9199",
+        "mean_reward": 268.114,
+        "std_reward": 45.222,
+        "min_reward": 12.796,
+        "max_reward": 330.295,
+        "landing_rate": 98.0,
+        "crash_rate": 1.0,
+        "hover_rate": 3.5,
+        "solved_200_rate": 94.5,
+        "mean_abs_x_touchdown": 0.0676,
+        "mean_abs_angle_touchdown": 0.0121,
+        "avg_steps": 251.09
+      }
+    }
+  ],
+  "champion_source": "brutal_round2",
+  "champion_model": "models/brutal_champion.zip",
+  "champion_unseen_eval": {
+    "n_episodes": 200,
+    "seed_range": "9000..9199",
+    "mean_reward": 262.862,
+    "std_reward": 45.678,
+    "min_reward": 21.068,
+    "max_reward": 321.155,
+    "landing_rate": 99.5,
+    "crash_rate": 0.0,
+    "hover_rate": 2.5,
+    "solved_200_rate": 95.0,
+    "mean_abs_x_touchdown": 0.0853,
+    "mean_abs_angle_touchdown": 0.0262,
+    "avg_steps": 261.11
+  },
+  "champion_trajectory_json": "artifacts/trajectories/brutal_champion.json",
+  "champion_gif": "artifacts/gifs/brutal_champion.gif",
+  "champion_video": "artifacts/videos/brutal_champion.mp4"
+}
