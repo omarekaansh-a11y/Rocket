@@ -1,0 +1,107 @@
+{
+  "model": "models/baseline_seed0.zip",
+  "n_episodes_per_condition": 100,
+  "base_seed": 12000,
+  "shove_step": 60,
+  "shove_impulse": 12.0,
+  "conditions": [
+    {
+      "condition": "standard",
+      "env_kwargs": {},
+      "n_episodes": 100,
+      "base_seed": 12000,
+      "land_pct": 99.0,
+      "crash_pct": 1.0,
+      "hover_pct": 0.0,
+      "solved_200_pct": 93.0,
+      "mean_reward": 250.05,
+      "std_reward": 55.37,
+      "min_reward": -1.51,
+      "max_reward": 297.71,
+      "avg_steps": 281.7,
+      "mean_abs_x": 0.074,
+      "mean_abs_angle": 0.022,
+      "elapsed_s": 7.45
+    },
+    {
+      "condition": "heavy_wind",
+      "env_kwargs": {
+        "enable_wind": true,
+        "wind_power": 15.0,
+        "turbulence_power": 1.5
+      },
+      "n_episodes": 100,
+      "base_seed": 12000,
+      "land_pct": 68.0,
+      "crash_pct": 30.0,
+      "hover_pct": 2.0,
+      "solved_200_pct": 51.0,
+      "mean_reward": 133.38,
+      "std_reward": 130.34,
+      "min_reward": -77.03,
+      "max_reward": 322.48,
+      "avg_steps": 290.6,
+      "mean_abs_x": 0.206,
+      "mean_abs_angle": 0.14,
+      "elapsed_s": 8.2
+    },
+    {
+      "condition": "heavy_gravity",
+      "env_kwargs": {
+        "gravity": -11.5
+      },
+      "n_episodes": 100,
+      "base_seed": 12000,
+      "land_pct": 99.0,
+      "crash_pct": 1.0,
+      "hover_pct": 0.0,
+      "solved_200_pct": 97.0,
+      "mean_reward": 256.12,
+      "std_reward": 40.01,
+      "min_reward": 38.7,
+      "max_reward": 299.83,
+      "avg_steps": 268.3,
+      "mean_abs_x": 0.061,
+      "mean_abs_angle": 0.011,
+      "elapsed_s": 7.14
+    },
+    {
+      "condition": "light_gravity",
+      "env_kwargs": {
+        "gravity": -8.0
+      },
+      "n_episodes": 100,
+      "base_seed": 12000,
+      "land_pct": 98.0,
+      "crash_pct": 2.0,
+      "hover_pct": 0.0,
+      "solved_200_pct": 93.0,
+      "mean_reward": 251.59,
+      "std_reward": 56.21,
+      "min_reward": 21.31,
+      "max_reward": 295.68,
+      "avg_steps": 306.8,
+      "mean_abs_x": 0.098,
+      "mean_abs_angle": 0.035,
+      "elapsed_s": 7.73
+    },
+    {
+      "condition": "midair_shove",
+      "env_kwargs": {},
+      "n_episodes": 100,
+      "base_seed": 12000,
+      "land_pct": 87.0,
+      "crash_pct": 11.0,
+      "hover_pct": 2.0,
+      "solved_200_pct": 77.0,
+      "mean_reward": 209.27,
+      "std_reward": 100.1,
+      "min_reward": -41.91,
+      "max_reward": 320.92,
+      "avg_steps": 304.7,
+      "mean_abs_x": 0.163,
+      "mean_abs_angle": 0.074,
+      "elapsed_s": 7.03
+    }
+  ]
+}
